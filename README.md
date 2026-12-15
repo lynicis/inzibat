@@ -1,15 +1,19 @@
-# Inzibat 🪖
+# ![Inzibat — Mock HTTP APIs. Proxy live routes. One Go binary.](.github/inzibat.png)
 
 [![Release Version](https://img.shields.io/github/v/release/Lynicis/inzibat?label=version)](https://github.com/Lynicis/inzibat/releases)
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=lynicis_inzibat&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=lynicis_inzibat)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=lynicis_inzibat&metric=coverage)](https://sonarcloud.io/summary/new_code?id=lynicis_inzibat)
 [![License](https://img.shields.io/github/license/Lynicis/inzibat)](LICENSE)
 
-Inzibat (Turkish for "military police") is a config-driven HTTP mock and proxy server. Mock your downstream APIs from a config file — no server code to write, nothing extra to keep running. It serves the mocks, proxies the routes you don't mock, and records real traffic to replay as mocks.
+**Record a real API response once. Run your tests without the live service.**
 
-**Status:** actively maintained · [v0.4.0](https://github.com/Lynicis/inzibat/releases) · pre-1.0, config format may change between minor versions · [MIT](LICENSE)
+Inzibat is an HTTP mock and proxy server in a single Go binary. Define a fixed response for one route and forward another to staging, all in the same JSON, YAML, or TOML file.
 
-Save this as `inzibat.json`:
+## Quickstart
+
+[Install with a package manager](#installation) or [download the archive for your platform](https://github.com/Lynicis/inzibat/releases/latest). If you use the archive, extract it and put the executable in a directory on your `PATH`.
+
+In a new directory, save this as `inzibat.json`:
 
 ```json
 {
@@ -28,21 +32,47 @@ Save this as `inzibat.json`:
 }
 ```
 
-Start it and call it:
+Run `inzibat start` in that directory. In a second terminal:
 
 ```console
-$ inzibat start
-{"level":"info","timestamp":"2026-11-14T13:07:38.128+0300","caller":"server/server.go:144","msg":"🫡 INZIBAT 🪖","pid":30235,"open_routes":1,"server_port":8080}
-
 $ curl http://localhost:8080/api/hello
-{"message": "Hello, World!"}
+{"message":"Hello, World!"}
 ```
 
-The same file ships as [`examples/quickstart.json`](examples/quickstart.json) — run it with `inzibat start -c examples/quickstart.json`. YAML and TOML configs work the same way.
+Already cloned the repo? Run `inzibat start -c examples/quickstart.json` to use the [included config](examples/quickstart.json).
+
+<details>
+<summary>Turn a live API response into a local mock</summary>
+
+Suppose your inventory service exposes `GET /stock/42` on port 8081. Stop the quickstart server and save this as `proxy.yaml`:
+
+```yaml
+serverPort: 8080
+routes:
+  - method: GET
+    path: /stock/42
+    requestTo:
+      host: http://localhost:8081
+      method: GET
+      path: /stock/42
+```
+
+Run `inzibat start -c proxy.yaml --record`. In a second terminal, fetch the stock level and export the response while the proxy is running:
+
+```sh
+curl http://localhost:8080/stock/42
+inzibat record export --format inzibat -o mocks.json
+```
+
+Stop the proxy, then run `inzibat start -c mocks.json`. Repeat the same `curl` command. You'll get the recorded stock level even if the inventory service is offline.
+
+The export keeps the last response for each method and path. Record only test traffic and check the exported paths, headers, and bodies for secrets before sharing.
+
+</details>
 
 ## Why Inzibat
 
-[WireMock](https://wiremock.org/) needs a JVM, [Prism](https://stoplight.io/open-source/prism/) needs Node, [Mockoon](https://mockoon.com/) is a desktop app. Inzibat is one self-contained Go binary — drop it into a CI image or a `docker-compose` sidecar and it runs.
+Run the same config on your laptop and in CI. The binary needs no JVM, Node.js runtime, or desktop app.
 
 Beyond static mocks, one config file gives you:
 
@@ -118,7 +148,7 @@ A route takes either `fakeResponse` or `requestTo`. If both are present, `reques
 
 ## Project status
 
-Inzibat is under active, single-maintainer development. Releases follow [Semantic Versioning](https://semver.org/); until 1.0 the config format may change between minor versions. See [CHANGELOG.md](CHANGELOG.md) for release history and [ROADMAP.md](ROADMAP.md) for what is planned.
+Inzibat (Turkish for "military police") is under active, single-maintainer development. Releases follow [Semantic Versioning](https://semver.org/); until 1.0 the config format may change between minor versions. See [CHANGELOG.md](CHANGELOG.md) for release history and [ROADMAP.md](ROADMAP.md) for what is planned.
 
 Support: [open an issue](https://github.com/Lynicis/inzibat/issues). Security reports follow [SECURITY.md](SECURITY.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
